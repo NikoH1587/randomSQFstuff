@@ -7,7 +7,7 @@ class HexCounters
 		name = "Alpha";
 		
 		size = 1;
-		spawn[] = {5, 2, -7};
+		spawn[] = {5, 3, -8};
 
 		speed = 1;
 		range = 1;
@@ -17,14 +17,33 @@ class HexCounters
 		vehicles[] = {};
 		groups[] = {};
 	};
+	
+	class BCoy
+	{
+		side = 1;
+		icon = "b_air";
+		name = "Bravo";
+		
+		size = 1;
+		spawn[] = {5, 2, -7};
+
+		speed = 5;
+		range = 5;
+		recon = 0;
+		
+		dynObj[] = {};
+		vehicles[] = {};
+		groups[] = {};
+	};
+	
 	class 1Coy
 	{
 		side = 0;
 		icon = "o_empty";
 		name = "1st";
 		
-		size = 1;
-		spawn[] = {3, 2, -5};
+		size = 2;
+		spawn[] = {5, 4, -9};
 
 		speed = 1;
 		range = 1;

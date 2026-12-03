@@ -252,3 +252,63 @@ _test = [[5, 2, -7], 3] call HEX_fnc_area;
 	_marker = createMarker [str _pos + "_3", _pos];
 	_marker setMarkerType "hd_destroy";
 }forEach _test;
+
+_test2 = [[5, 2, -7], 3, 1] call HEX_fnc_path;
+{
+	_qrs = _x;
+	{
+		_qrs2 = _x select 0;
+		if ([_qrs, _qrs2] call HEX_fnc_isEqualTo) then {
+			_marker = createMarker [str (_x select 0) + "_4", _x select 1];
+			_marker setMarkerType "hd_objective";	
+		};
+	}forEach HEX_GRID;
+}forEach _test2;
+
+
+HEX_fnc_fow = {
+	_side = _this select 0;
+	_qrs = _this select 1;
+	_allSeen = [];
+	
+	{
+		_qrs2 = _x select 0;
+		_counter = _x select 3;
+		_array = _x select 4;
+		_side2 = _array select 0;
+		
+		if (_side == _side2) then {
+			_radius = getNumber (missionConfigFile >> "HexCounters" >> _counter >> "recon");
+			_seen = ([_qrs2, _radius] call HEX_fnc_area) select 0;
+			_allSeen = _allSeen + [_seen];
+		};
+	}forEach HEX_GRID;
+	
+	systemChat str _allSeen;
+	_result = false;
+	{}forEach _allSeen;
+	_result
+};
+
+/// Todo:
+/// Action Points system
+/// Move = 1ap
+/// Attack = 1ap
+///
+/// Strike = -1ap
+/// New turn = +1ap
+/// 
+/// Lose logi = -1ap / turn
+/// Retreat = -1ap (stuck next turn, retreat point?)
+///
+/// Day cycle
+/// Dawn
+/// Day
+/// Dusk
+/// Night
+///
+/// weather cycle
+/// random? + forecast?
+///
+/// side config:
+/// -1 = no_side, 0 = east, 1 = west, 2 = resistance

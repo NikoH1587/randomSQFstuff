@@ -7,7 +7,7 @@ HEX_TURN = 0;
 HEX_DEBUG = true;
 0 call BIS_fnc_configViewer;
 
-HEX_SIZE = 1000;
+HEX_SIZE = 750;
 HEX_RADIUS = HEX_SIZE / 2 * sqrt(3);
 HEX_DIRS = [
 		[1,-1,0],
@@ -18,32 +18,12 @@ HEX_DIRS = [
 		[0,-1,1]
 ];
 HEX_COUNT = 20;
+/// [_qrs, _pos, _nextCells];
 HEX_GRID = [];
+/// [_gridID, _cfg, _ap, _hp]
+HEX_COUNTERS = [];
 
-/// Todo:
-/// Action Points system
-/// Move = 1ap
-/// Attack = 1ap
-///
-/// Strike = -1ap
-/// New turn = +1ap
-/// 
-/// Lose logi = -1ap / turn
-/// Retreat = -1ap (stuck next turn, retreat point?)
-///
-/// Day cycle
-/// Dawn
-/// Day
-/// Dusk
-/// Night
-///
-/// weather cycle
-/// random? + forecast?
-///
-/// side config:
-/// -1 = no_side, 0 = east, 1 = west, 2 = resistance
 
-/// Create hex grid
 for "_q" from -HEX_COUNT to HEX_COUNT do {
 	for "_r" from -HEX_COUNT to HEX_COUNT do {
 		_s = -_q - _r;
@@ -54,8 +34,8 @@ for "_q" from -HEX_COUNT to HEX_COUNT do {
 			_pos = [_posX, _posY];
 			_roads = _pos nearRoads HEX_RADIUS;
 			if (count _roads > 0) then {
-				/// [[_coords], _pos, [_nextCells], _counter, [_side, _ap, _hp]];
-				HEX_GRID = HEX_GRID + [[[_q, _r, _s], _pos, [], "NAN", [-1, 0, 0]]];			
+				/// [[_coords], _pos, [_nextCells]];
+				HEX_GRID = HEX_GRID + [[[_q, _r, _s], _pos, []]];			
 			};
 		};
 	};
@@ -95,32 +75,32 @@ HEX_fnc_isEqualTo = {
 	_x set [2, _nco];
 }forEach HEX_GRID;
 
-/// place counters
+/// create counters
 
 _cfgPath = (missionConfigFile >> "HexCounters");
 for "_i" from 0 to ((count _cfgPath) - 1) do {
 	_cfg = _cfgPath select _i;
 	_cfgName = configName _cfg;
-	
 	_spawn = getArray (_cfg >> "spawn");
-	_side = getNumber (_cfg >> "side");
+
 	{
+		_hexID = _forEachIndex;
 		if ([_x select 0, _spawn] call HEX_fnc_isEqualTo) then {
-			_x set [3, _cfgName];
-			_x set [4, [_side, 2, 1]];
+			HEX_COUNTERS = HEX_COUNTERS + [[_hexID, _cfgName, 1, 1]];
 		};
 	}forEach HEX_GRID;
 };
 
 HEX_fnc_drawGrid = {
 	{
-		_marker = createMarker [str (_x select 0), _x select 1];
+		_marker = createMarker ["HEX_" + str _forEachIndex, _x select 1];
 		_marker setMarkerShape "Ellipse";
 		_marker setMarkerBrush "Border";
 		_marker setMarkerSize [HEX_RADIUS, HEX_RADIUS];
+		_marker setMarkerAlpha 0.25;
 		
 		if (HEX_DEBUG) then {
-			_marker2 = createMarker [str (_x select 0) + "_2", _x select 1];
+			_marker2 = createMarker ["HEXD_" + str _forEachIndex, _x select 1];
 			_marker2 setMarkerType "hd_dot";
 			_marker2 setMarkerText str (_x select 0);
 		};
@@ -128,17 +108,6 @@ HEX_fnc_drawGrid = {
 };
 
 0 call HEX_fnc_drawGrid;
-
-HEX_fnc_drawCounters = {
-	{
-		///deleteMarker ();
-		if (_x select 3 != "NAN") then {
-			
-		};
-	}forEach HEX_GRID;
-};
-
-0 call HEX_fnc_drawCounters;
 
 HEX_fnc_area = {
 	
@@ -153,76 +122,75 @@ HEX_fnc_area = {
 		_s = abs ((_qrs2 select 2) - (_qrs select 2));
 		
 		if ((_q + _r + _s) / 2 <= _radius) then {
-			_result = _result + [_x];
+			_result = _result + [_forEachIndex];
 		};
 	}forEach HEX_GRID;
 	_result
 };
 
-HEX_fnc_path = {
-	_fnc_getNco = {
-		_qrs = _this;
-		_nco = [];
-		{
-			_qrs2 = _x select 0;
-			if ([_qrs, _qrs2] call HEX_fnc_isEqualTo) then {_nco = _x select 2};
-		}forEach HEX_GRID;
-		_nco
-	};
-	
-	_origin = _this select 0;
-	_range = _this select 1;
-	_side = _this select 2;
-	_old = [_origin];
-	
-	for "_i" from 1 to _range do {
-		_new = [];
-		{
-			_new = _new + (_x call _fnc_getNco);
-		}forEach _old;
-		
-		{
-			_current = _x;
-			_found = false;
-			
-			{
-				if ([_x, _current] call HEX_fnc_isEqualTo) then {_found = true};
-			}forEach _old;
-			
-			_obstacle = false;
-			
-			{
-				_info = _x select 4;
-				_side2 = _info select 0;
-				if (
-					[_x select 0, _current] call HEX_fnc_isEqualTo &&
-					_side2 != -1 &&
-					_side2 != _side
-				) then {_obstacle = true};
-			}forEach HEX_GRID;
-			
-			if (!_found && !_obstacle) then {_old = _old + [_x]};
-		}forEach _new;
-	};
-	
-	/// remove origin cell
-	_result = [];
-	
-	for "_i" from 1 to ((count _old) - 1) do {
-		_result = _result + [_old select _i];
-	};
-	
-	_result
-};
+_debugAP = HEX_COUNTERS select 1;
+_debugAP set [2, 0];
 
-_test2 = [[5, 2, -7], 3, 1] call HEX_fnc_path;
-{
-	_qrs = _x;
+HEX_fnc_drawCounters = {
+	_side = _this;
+	_seen = [];
+	
 	{
-		_qrs2 = _x select 0;
-		if ([_qrs, _qrs2] call HEX_fnc_isEqualTo) then {
-			_marker = createMarker [str (_x select 0) + "_4", _x select 1];
-			_marker setMarkerType "hd_objective";	
+		_hexID = _x select 0;
+		_cfgName = _x select 1;
+		_ap = _x select 2;
+		_hp = _x select 3;
+		
+		_cfg = (missionConfigFile >> "HexCounters" >> _cfgName);
+		_side2 = getNumber (_cfg >> "side");
+		_recon = getNumber (_cfg >> "recon");
+		
+		_hex = HEX_GRID select _hexID;
+		_qrs = _hex select 0;
+		_pos = _hex select 1;
+		
+		if (_side == _side2) then {
+			_seen = _seen + ([_qrs, _recon] call HEX_fnc_area);
 		};
-	}forEach HEX_GRID;
-}forEach _test2;
+	}forEach HEX_COUNTERS;
+	
+	{
+		_marker = "HEX_" + str _x;
+		_marker setMarkerAlpha 1;
+	}forEach _seen;
+	
+	{
+		_hexID = _x select 0;
+		_pos = (HEX_GRID select _hexID) select 1;
+		_cfgName = _x select 1;
+		_ap = _x select 2;
+		_hp = _x select 3;
+		
+		_cfg = (missionConfigFile >> "HexCounters" >> _cfgName);
+		_icon = getText (_cfg >> "icon");
+		_name = getText (_cfg >> "name");
+		_size = getNumber (_cfg >> "size");
+		
+		if (_hexID in _seen) then {
+		
+			_alpha = 1;
+			if (_ap == 0) then {_alpha = 0.5};
+		
+			_marker = createMarker ["HEXC_" + (str _forEachIndex), _pos];
+			_marker setMarkerAlpha _alpha;
+			_marker setMarkerType _icon;
+			_marker setMarkerSize [1.25, 1.25];
+			_marker setMarkerText _name;
+			
+			_indicator = "group_3";
+			if (_size == 2) then {_indicator = "group_4"};
+			if (_size == 3) then {_indicator = "group_5"};
+			_marker2 = createMarker ["HEXC2_" + (str _hexID), _pos];
+			_marker2 setMarkerAlpha _alpha;
+			_marker2 setMarkerType _indicator;
+			_marker2 setMarkerSize [1.75, 1.75];
+		}
+	}forEach HEX_COUNTERS;
+};
+
+1 call HEX_fnc_drawCounters;
